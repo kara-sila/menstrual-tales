@@ -19,6 +19,8 @@
   --max: 1320px;
   --section: clamp(104px, 14vw, 200px);
   --rail: 56px;
+  --toc: clamp(15rem, 20vw, 19rem);
+  --num: clamp(4.5rem, 6vw, 6rem);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -239,30 +241,78 @@ h2 {
   }
 }
 
-/* which chapter you are in, bottom-left, like an era marker */
-.era {
+/* the chapter outline: stays faintly on the left through the whole timeline */
+.toc {
   position: fixed;
   z-index: 10;
+  top: 112px;
   left: var(--pad);
-  bottom: 22px;
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  color: var(--ink);
-  pointer-events: none;
-  opacity: 0;
-  transition:
-    opacity 300ms ease,
-    color 300ms ease;
-}
-.era--on-dark {
+  width: calc(var(--toc) - 32px);
+  max-height: calc(100vh - 140px);
+  overflow: hidden;
+  /* bone + difference reads dark on bone and light on plum, even across a chapter edge */
   color: var(--bone);
+  mix-blend-mode: difference;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 400ms ease,
+    visibility 0s 400ms;
 }
-.era.is-on {
+.toc.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 400ms ease,
+    visibility 0s;
+}
+.toc__list {
+  display: grid;
+  gap: 18px;
+}
+.toc a {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr);
+  padding: 3px 0;
+  opacity: 0.32;
+  transition: opacity 300ms ease;
+}
+.toc a:hover,
+.toc a:focus-visible {
+  opacity: 0.9;
+}
+.toc__t {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.toc__ch > a {
+  font-weight: 500;
+}
+.toc__ch > ol {
+  margin-top: 2px;
+}
+.toc__s--l4 a {
+  padding-left: 1.2em;
+  grid-template-columns: 3.4em minmax(0, 1fr);
+}
+.toc__n {
+  font-variant-numeric: tabular-nums;
+}
+/* the chapter you are in reads a little stronger, the part you are on strongest */
+.toc__ch.is-current > a {
+  opacity: 0.6;
+}
+.toc__ch.is-current .toc__s a {
+  opacity: 0.42;
+}
+.toc .toc__s.is-here a {
   opacity: 1;
 }
-.era__n {
-  font-variant-numeric: tabular-nums;
+.toc__s.is-here a {
+  font-weight: 500;
 }
 
 /* ───────────────────────── hero ───────────────────────── */
@@ -421,7 +471,7 @@ h2 {
   --rule: var(--line-light);
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) var(--rail) minmax(0, 7fr);
+  grid-template-columns: [toc] var(--toc) [rail] var(--rail) [num] var(--num) [body] minmax(0, 1fr);
   padding: clamp(96px, 11vw, 160px) var(--pad) clamp(72px, 9vw, 128px);
   color: var(--fg);
 }
@@ -439,7 +489,7 @@ h2 {
   top: 0;
   bottom: 0;
   width: 1px;
-  left: calc(var(--pad) + (100% - 2 * var(--pad) - var(--rail)) * 5 / 12 + var(--rail) / 2);
+  left: calc(var(--pad) + var(--toc) + var(--rail) / 2);
 }
 .tl-line {
   background: var(--rule);
@@ -453,23 +503,26 @@ h2 {
   display: contents;
 }
 .tl-num {
-  grid-column: 1;
-  justify-self: end;
-  padding-right: clamp(16px, 2vw, 32px);
-  font-size: clamp(9rem, 21vw, 20rem);
+  grid-column: num / -1;
+  grid-row: 1;
+  justify-self: start;
+  margin-left: -0.04em;
+  font-size: clamp(8rem, 16vw, 16rem);
   line-height: 0.74;
   letter-spacing: -0.06em;
   color: var(--accent);
 }
 .tl-head h2 {
-  grid-column: 3;
-  align-self: end;
-  padding-left: clamp(16px, 2vw, 32px);
+  grid-column: num / -1;
+  grid-row: 2;
+  margin-top: clamp(20px, 2.4vw, 32px);
+  max-width: 18ch;
   font-size: clamp(2.4rem, 4.6vw, 4.4rem);
   text-wrap: balance;
 }
 .tl-head .tl-dot {
-  grid-column: 2;
+  grid-column: rail;
+  grid-row: 2;
   align-self: end;
   justify-self: center;
   width: 17px;
@@ -499,28 +552,22 @@ h2 {
   padding: 16px 0;
 }
 .node__n {
-  grid-column: 1;
-  justify-self: end;
-  padding-right: clamp(16px, 2vw, 32px);
-  font-size: clamp(2.6rem, 5.4vw, 5.4rem);
-  line-height: 0.9;
+  grid-column: num;
+  justify-self: start;
+  font-size: clamp(1.75rem, 2.6vw, 2.35rem);
+  line-height: 1.1;
   letter-spacing: -0.04em;
   font-variant-numeric: lining-nums;
   color: var(--fg);
   opacity: 0.22;
   transition: opacity 500ms var(--ease-out);
 }
-.node--l4 .node__n {
-  font-size: clamp(1.8rem, 3.4vw, 3.4rem);
-}
+.node--l4 .node__n,
 .node--empty .node__n {
-  font-size: clamp(1.8rem, 3vw, 3rem);
-}
-.node--l4.node--empty .node__n {
-  font-size: clamp(1.4rem, 2.2vw, 2.2rem);
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
 }
 .node__dot {
-  grid-column: 2;
+  grid-column: rail;
   justify-self: center;
   width: 9px;
   height: 9px;
@@ -543,9 +590,13 @@ h2 {
 .no-motion .node__dot {
   background: var(--accent);
 }
+.node__n,
+.node__dot,
 .node__body {
-  grid-column: 3;
-  padding-left: clamp(16px, 2vw, 32px);
+  grid-row: 1;
+}
+.node__body {
+  grid-column: body;
   max-width: 720px;
 }
 .node__head {
@@ -571,13 +622,6 @@ h2 {
 }
 .node--empty h4 {
   font-size: clamp(1.3rem, 1.7vw, 1.55rem);
-}
-.tag {
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .node__content {
   margin-top: 22px;
@@ -828,50 +872,41 @@ h2 {
 }
 
 /* ───────────────────────── smaller screens ───────────────────────── */
+@media (max-width: 1099px) {
+  :root {
+    --toc: 0px;
+  }
+  .toc {
+    display: none;
+  }
+}
+
 @media (max-width: 899px) {
   .chapter {
     --rail: 28px;
-    grid-template-columns: var(--rail) minmax(0, 1fr);
-  }
-  .tl-line,
-  .tl-progress {
-    left: calc(var(--pad) + var(--rail) / 2);
+    grid-template-columns: [toc] 0 [rail] var(--rail) [num] 0 [body] minmax(0, 1fr);
   }
   .tl-num {
-    grid-column: 2;
-    justify-self: start;
-    padding: 0 0 0 12px;
+    grid-column: body;
+    padding-left: 12px;
     font-size: clamp(7rem, 34vw, 11rem);
   }
-  .tl-head .tl-dot {
-    grid-column: 1;
-    grid-row: 2;
-    margin-bottom: 0.4em;
-  }
   .tl-head h2 {
-    grid-column: 2;
-    grid-row: 2;
+    grid-column: body;
     padding-left: 12px;
     margin-top: 16px;
   }
   .node__n {
-    grid-column: 2;
+    grid-column: body;
     grid-row: 1;
-    justify-self: start;
     padding: 0 0 8px 12px;
-    font-size: clamp(2rem, 9vw, 3rem);
-  }
-  .node--empty .node__n,
-  .node--l4 .node__n {
-    font-size: clamp(1.5rem, 6vw, 2.2rem);
+    font-size: clamp(1.6rem, 7vw, 2.2rem);
   }
   .node__dot {
-    grid-column: 1;
     grid-row: 1;
     margin-top: 0.7em;
   }
   .node__body {
-    grid-column: 2;
     grid-row: 2;
     padding-left: 12px;
   }
@@ -894,9 +929,6 @@ h2 {
   }
   .nav nav a {
     padding: 12px 0;
-  }
-  .era {
-    display: none;
   }
   .hero__grid {
     grid-template-columns: repeat(2, 1fr);

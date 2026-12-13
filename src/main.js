@@ -155,8 +155,6 @@ function content(sec) {
 function node(sec) {
   const H = sec.level === 3 ? 'h3' : 'h4';
   const written = hasText(sec);
-  const hasKids = (sec.children || []).length > 0;
-  const empty = !written && !hasKids;
   return `
   <article class="node node--l${sec.level}${written ? '' : ' node--empty'}" id="${slug(sec.n)}" aria-labelledby="${slug(sec.n)}-h">
     <span class="node__n" aria-hidden="true">${sec.n}</span>
@@ -164,12 +162,30 @@ function node(sec) {
     <div class="node__body">
       <div class="node__head">
         <${H} id="${slug(sec.n)}-h"><span class="sr">${sec.n} </span>${esc(sec.title)}</${H}>
-        ${empty ? '<span class="tag">In progress</span>' : ''}
       </div>
       ${written ? content(sec) : ''}
       ${imageSlot(sec.image)}
     </div>
   </article>`;
+}
+
+// the faint outline on the left that stays with you through the timeline
+function toc() {
+  return `<ol class="toc__list">${chapters
+    .map(
+      (ch) => `
+    <li class="toc__ch" data-ch="${ch.n}">
+      <a href="#ch-${ch.n}" title="${esc(ch.title)}"><span class="toc__n">${ch.n}</span><span class="toc__t">${esc(ch.title)}</span></a>
+      <ol>${allSections
+        .filter((s) => s.chapter === ch.n)
+        .map(
+          (s) =>
+            `<li class="toc__s toc__s--l${s.level}" data-s="${slug(s.n)}"><a href="#${slug(s.n)}" title="${esc(s.title)}"><span class="toc__n">${s.n}</span><span class="toc__t">${esc(s.title)}</span></a></li>`
+        )
+        .join('')}</ol>
+    </li>`
+    )
+    .join('')}</ol>`;
 }
 
 function timeline() {
@@ -264,6 +280,8 @@ function footer() {
 document.querySelector('.nav__status').textContent = thesis.status;
 document.getElementById('app').innerHTML = hero() + bet() + chaptersIndex() + timeline() + connections();
 document.getElementById('foot').innerHTML = footer();
+const tocEl = document.querySelector('.toc');
+tocEl.innerHTML = toc();
 
 /* ───────────────────────── citations ───────────────────────── */
 
@@ -445,8 +463,12 @@ bands.forEach((sec) => {
 });
 
 // timeline: the line draws itself, each point lights up as you reach it,
-// and the corner marker names the chapter you are in
-const era = document.querySelector('.era');
+// and the outline on the left marks the chapter and part you are in
+const tocItem = (sel) => tocEl.querySelector(sel);
+const setCurrent = (cls, el) => {
+  tocEl.querySelectorAll('.' + cls).forEach((x) => x.classList.remove(cls));
+  if (el) el.classList.add(cls);
+};
 document.querySelectorAll('.chapter').forEach((ch) => {
   const progress = ch.querySelector('.tl-progress');
   if (reducedMotion) {
@@ -460,21 +482,34 @@ document.querySelectorAll('.chapter').forEach((ch) => {
   }
   ScrollTrigger.create({
     trigger: ch,
-    start: 'top bottom-=48',
-    end: 'bottom bottom-=48',
+    start: 'top 50%',
+    end: 'bottom 50%',
     onToggle: (st) => {
       if (!st.isActive) return;
-      era.querySelector('.era__n').textContent = ch.dataset.n;
-      era.querySelector('.era__t').textContent = ch.dataset.title;
-      era.classList.toggle('era--on-dark', ch.classList.contains('chapter--dark'));
+      setCurrent('is-current', tocItem(`[data-ch="${ch.dataset.n}"]`));
+      const here = tocEl.querySelector('.is-here');
+      if (here && !here.closest('.is-current')) setCurrent('is-here', null);
+    },
+  });
+});
+document.querySelectorAll('.node').forEach((n) => {
+  ScrollTrigger.create({
+    trigger: n,
+    start: 'top 50%',
+    end: 'bottom 50%',
+    onToggle: (st) => {
+      if (st.isActive) setCurrent('is-here', tocItem(`[data-s="${n.id}"]`));
     },
   });
 });
 ScrollTrigger.create({
   trigger: '#chapters',
-  start: 'top bottom-=48',
-  end: 'bottom bottom-=48',
-  onToggle: (st) => era.classList.toggle('is-on', st.isActive),
+  start: 'top 40%',
+  end: 'bottom 60%',
+  onToggle: (st) => {
+    tocEl.classList.toggle('is-on', st.isActive);
+    if (!st.isActive) setCurrent('is-here', null);
+  },
 });
 if (!reducedMotion) {
   document.querySelectorAll('.node').forEach((n) => {
