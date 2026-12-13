@@ -12,6 +12,7 @@ gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = window.matchMedia('(pointer: coarse)').matches;
+document.documentElement.classList.toggle('no-motion', reducedMotion);
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -34,8 +35,8 @@ function flatSections() {
   const out = [];
   for (const ch of chapters) {
     for (const s of ch.sections) {
-      out.push({ ...s, chapter: ch.n });
-      for (const c of s.children || []) out.push({ ...c, chapter: ch.n, parent: s.n });
+      out.push({ ...s, chapter: ch.n, level: 3 });
+      for (const c of s.children || []) out.push({ ...c, chapter: ch.n, parent: s.n, level: 4 });
     }
   }
   return out;
@@ -78,7 +79,6 @@ function hero() {
   return `
   <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="hero__grid" aria-hidden="true"><i></i><i></i><i></i></div>
-    <p class="label hero__status"><span class="dot" aria-hidden="true"></span>${esc(thesis.status)}</p>
     <h1 class="hero__title" id="hero-title">
       <span class="line"><span>Menstrual</span></span>
       <span class="line"><span><em>Tales</em></span></span>
@@ -99,31 +99,30 @@ function bet() {
   </section>`;
 }
 
-function framework() {
-  const cards = chapters
+function chaptersIndex() {
+  const rows = chapters
     .map((ch) => {
       const secs = allSections.filter((s) => s.chapter === ch.n);
       const written = secs.filter(hasText).length;
+      const first = ch.sections[0].n;
+      const last = ch.sections[ch.sections.length - 1].n;
       return `
-    <li class="pillar">
-      <a href="#ch-${ch.n}" aria-labelledby="pillar-${ch.n}">
-        <span class="pillar__n" aria-hidden="true">${ch.n}</span>
-        <p class="pillar__title" id="pillar-${ch.n}">${esc(ch.title)}</p>
-        <ul class="pillar__subs">
-          ${ch.sections.map((s) => `<li><span>${s.n}</span>${esc(s.title)}</li>`).join('')}
-        </ul>
-        <span class="pillar__meta"><span>${written} of ${secs.length} drafted</span><span aria-hidden="true">→</span></span>
-      </a>
-    </li>`;
+      <li>
+        <a href="#ch-${ch.n}">
+          <span class="index__n">${ch.n}</span>
+          <span class="index__t">${esc(ch.title)}</span>
+          <span class="index__meta"><span>${first} — ${last}</span><span>${written} of ${secs.length} drafted</span></span>
+        </a>
+      </li>`;
     })
     .join('');
   return `
-  <section class="framework light" id="framework" aria-labelledby="fw-h">
+  <section class="index light" id="index" aria-labelledby="index-h">
     <header class="section-head">
-      <h2 id="fw-h">Four pillars</h2>
+      <h2 id="index-h">Four chapters</h2>
       <p class="section-head__note">The conceptual framework, chapter by chapter. In the writing below, highlighted phrases open their sources: hover, tap or tab to them.</p>
     </header>
-    <ol class="pillars">${cards}</ol>
+    <ol class="index__list">${rows}</ol>
   </section>`;
 }
 
@@ -135,11 +134,12 @@ function imageSlot(img) {
   return `<figure class="figure figure--empty"><span class="label">Image placeholder</span><span>${esc(img.hint || 'Add an image in content.js')}</span></figure>`;
 }
 
-function body(sec) {
+function content(sec) {
   const keys = refsIn(sec);
+  const H = `h${sec.level + 2}`;
   const list = keys.length
     ? `<div class="refs">
-        <h${sec.n.split('.').length + 2} class="label">References</h${sec.n.split('.').length + 2}>
+        <${H} class="label">References</${H}>
         <ul>${keys
           .map(
             (k) =>
@@ -148,44 +148,49 @@ function body(sec) {
           .join('')}</ul>
       </div>`
     : '';
-  return `<div class="prose">${sec.text.map((p) => renderParagraph(p, sec.n)).join('')}</div>${list}`;
+  return `<div class="node__content"><div class="prose">${sec.text.map((p) => renderParagraph(p, sec.n)).join('')}</div>${list}</div>`;
 }
 
-function sub(sec, level) {
-  const H = level === 3 ? 'h3' : 'h4';
-  const kids = (sec.children || []).map((c) => sub(c, 4)).join('');
+// one point on the timeline
+function node(sec) {
+  const H = sec.level === 3 ? 'h3' : 'h4';
   const written = hasText(sec);
-  const empty = !written && !kids;
+  const hasKids = (sec.children || []).length > 0;
+  const empty = !written && !hasKids;
   return `
-  <article class="sub sub--l${level}${empty ? ' sub--empty' : ''}" id="${slug(sec.n)}" aria-labelledby="${slug(sec.n)}-h">
-    <div class="sub__head">
-      <span class="sub__n">${sec.n}</span>
-      <${H} id="${slug(sec.n)}-h">${esc(sec.title)}</${H}>
-      ${empty ? '<span class="tag">In progress</span>' : ''}
+  <article class="node node--l${sec.level}${written ? '' : ' node--empty'}" id="${slug(sec.n)}" aria-labelledby="${slug(sec.n)}-h">
+    <span class="node__n" aria-hidden="true">${sec.n}</span>
+    <span class="node__dot" aria-hidden="true"></span>
+    <div class="node__body">
+      <div class="node__head">
+        <${H} id="${slug(sec.n)}-h"><span class="sr">${sec.n} </span>${esc(sec.title)}</${H}>
+        ${empty ? '<span class="tag">In progress</span>' : ''}
+      </div>
+      ${written ? content(sec) : ''}
+      ${imageSlot(sec.image)}
     </div>
-    ${written ? `<div class="sub__body">${body(sec)}${imageSlot(sec.image)}</div>` : imageSlot(sec.image)}
-    ${kids ? `<div class="sub__children">${kids}</div>` : ''}
   </article>`;
 }
 
-function chapterSections() {
+function timeline() {
   return `
   <div id="chapters">
   ${chapters
-    .map(
-      (ch) => `
-    <section class="chapter light" id="ch-${ch.n}" aria-labelledby="ch-${ch.n}-h">
-      <div class="chapter__head">
-        <div class="chapter__pin">
-          <span class="chapter__n" aria-hidden="true">${ch.n}</span>
-          <h2 id="ch-${ch.n}-h"><span class="sr">Chapter ${ch.n}: </span>${esc(ch.title)}</h2>
-        </div>
+    .map((ch, i) => {
+      const dark = i % 2 === 1;
+      const secs = allSections.filter((s) => s.chapter === ch.n);
+      return `
+    <section class="chapter${dark ? ' chapter--dark' : ' light'}" id="ch-${ch.n}" data-n="${ch.n}" data-title="${esc(ch.title)}" aria-labelledby="ch-${ch.n}-h">
+      <span class="tl-line" aria-hidden="true"></span>
+      <span class="tl-progress" aria-hidden="true"></span>
+      <div class="tl-head">
+        <span class="tl-num" aria-hidden="true">${ch.n}</span>
+        <span class="tl-dot" aria-hidden="true"></span>
+        <h2 id="ch-${ch.n}-h"><span class="sr">Chapter ${ch.n}: </span>${esc(ch.title)}</h2>
       </div>
-      <div class="chapter__body">
-        ${ch.sections.map((s) => sub(s, 3)).join('')}
-      </div>
-    </section>`
-    )
+      <div class="tl-rows">${secs.map(node).join('')}</div>
+    </section>`;
+    })
     .join('')}
   </div>`;
 }
@@ -211,7 +216,7 @@ function connections() {
       const cells = allSections
         .map((s) =>
           used[s.n].includes(k)
-            ? `<td class="on"><span class="node"></span><span class="sr">Cited in ${s.n}</span></td>`
+            ? `<td class="on"><span class="node-dot"></span><span class="sr">Cited in ${s.n}</span></td>`
             : '<td></td>'
         )
         .join('');
@@ -223,7 +228,7 @@ function connections() {
   const list = keys
     .map((k) => {
       const where = allSections.filter((s) => used[s.n].includes(k));
-      return `<li><span class="cx-list__ref">${esc(references[k].cite)}</span><span class="cx-list__to">${
+      return `<li><span>${esc(references[k].cite)}</span><span class="cx-list__to">${
         where.length
           ? where.map((s) => `<a href="#${slug(s.n)}">${s.n} ${esc(s.title)}</a>`).join('')
           : '<span class="todo">Not cited yet</span>'
@@ -287,7 +292,8 @@ function footer() {
     <span class="label">${esc(thesis.status)}</span>`;
 }
 
-document.getElementById('app').innerHTML = hero() + bet() + framework() + chapterSections() + connections() + now();
+document.querySelector('.nav__status').textContent = thesis.status;
+document.getElementById('app').innerHTML = hero() + bet() + chaptersIndex() + timeline() + connections() + now();
 document.getElementById('foot').innerHTML = footer();
 
 /* ───────────────────────── citations ───────────────────────── */
@@ -297,7 +303,7 @@ let activeCite = null;
 let openedBy = null; // 'pointer' | 'focus' | 'tap'
 
 function setRelated(el, keys, on) {
-  const scope = el.closest('.sub__body');
+  const scope = el.closest('.node__content');
   for (const k of keys) {
     scope.querySelectorAll(`.refs li[data-ref="${k}"]`).forEach((li) => li.classList.toggle('is-on', on));
   }
@@ -372,8 +378,7 @@ document.querySelectorAll('.cite').forEach((el) => {
       activeCite === el ? hideCard() : showCard(el, 'tap');
     } else if (!e.pointerType || e.detail === 0) {
       // keyboard Enter: jump to the reference entry
-      const target = document.getElementById(el.getAttribute('href').slice(1));
-      target?.focus();
+      document.getElementById(el.getAttribute('href').slice(1))?.focus();
     }
   });
 });
@@ -385,7 +390,7 @@ window.addEventListener('scroll', onScroll, { passive: true });
 document.querySelectorAll('.refs li[data-ref]').forEach((li) => {
   const k = li.dataset.ref;
   const spans = () =>
-    [...li.closest('.sub__body').querySelectorAll('.cite')].filter((s) => s.dataset.refs.split(',').includes(k));
+    [...li.closest('.node__content').querySelectorAll('.cite')].filter((s) => s.dataset.refs.split(',').includes(k));
   const on = () => {
     li.classList.add('is-on');
     spans().forEach((s) => s.classList.add('is-on'));
@@ -421,7 +426,7 @@ document.querySelectorAll('a[href^="#"]:not(.cite)').forEach((a) => {
     const target = id === '#top' ? document.body : document.querySelector(id);
     if (!target) return;
     e.preventDefault();
-    if (smoother) smoother.scrollTo(id === '#top' ? 0 : target, true, 'top 80px');
+    if (smoother) smoother.scrollTo(id === '#top' ? 0 : target, true, 'top 88px');
     else if (id === '#top') window.scrollTo({ top: 0 });
     else target.scrollIntoView();
     history.replaceState(null, '', id);
@@ -436,10 +441,12 @@ document.querySelectorAll('a[href^="#"]:not(.cite)').forEach((a) => {
 const navLinks = [...document.querySelectorAll('.nav nav a')];
 navLinks.forEach((a) => {
   const sec = document.querySelector(a.getAttribute('href'));
+  const endSec = a.dataset.until ? document.querySelector(a.dataset.until) : sec;
   if (!sec) return;
   ScrollTrigger.create({
     trigger: sec,
     start: 'top 50%',
+    endTrigger: endSec,
     end: 'bottom 50%',
     onToggle: (st) => {
       if (st.isActive) navLinks.forEach((l) => l.toggleAttribute('aria-current', l === a));
@@ -447,16 +454,68 @@ navLinks.forEach((a) => {
     },
   });
 });
-// nav: switch to its light variant over light sections
+
+// nav takes the colour of the section under it, so headings never collide with it;
+// the chapter marker does the same for the section at the bottom of the screen
+const root = document.documentElement;
 const nav = document.querySelector('.nav');
-const lightTriggers = [...document.querySelectorAll('.light')].map((sec) =>
+const bands = [...document.querySelectorAll('.hero, .bet, .index, .chapter, .connections, .now, #foot')];
+const bgOf = (sec) => (sec.matches('.hero, .bet') ? 'transparent' : getComputedStyle(sec).backgroundColor);
+bands.forEach((sec) => {
   ScrollTrigger.create({
     trigger: sec,
-    start: 'top 40px',
-    end: 'bottom 40px',
-    onToggle: () => nav.classList.toggle('nav--light', lightTriggers.some((t) => t.isActive)),
-  })
-);
+    start: 'top 64px',
+    end: 'bottom 64px',
+    onToggle: (st) => {
+      if (!st.isActive) return;
+      nav.style.setProperty('--nav-bg', bgOf(sec));
+      root.classList.toggle('on-light', sec.classList.contains('light'));
+    },
+  });
+});
+
+// timeline: the line draws itself, each point lights up as you reach it,
+// and the corner marker names the chapter you are in
+const era = document.querySelector('.era');
+document.querySelectorAll('.chapter').forEach((ch) => {
+  const progress = ch.querySelector('.tl-progress');
+  if (reducedMotion) {
+    gsap.set(progress, { scaleY: 1 });
+  } else {
+    gsap.fromTo(
+      progress,
+      { scaleY: 0 },
+      { scaleY: 1, ease: 'none', scrollTrigger: { trigger: ch, start: 'top 60%', end: 'bottom 60%', scrub: true } }
+    );
+  }
+  ScrollTrigger.create({
+    trigger: ch,
+    start: 'top bottom-=48',
+    end: 'bottom bottom-=48',
+    onToggle: (st) => {
+      if (!st.isActive) return;
+      era.querySelector('.era__n').textContent = ch.dataset.n;
+      era.querySelector('.era__t').textContent = ch.dataset.title;
+      era.classList.toggle('era--on-dark', ch.classList.contains('chapter--dark'));
+    },
+  });
+});
+ScrollTrigger.create({
+  trigger: '#chapters',
+  start: 'top bottom-=48',
+  end: 'bottom bottom-=48',
+  onToggle: (st) => era.classList.toggle('is-on', st.isActive),
+});
+if (!reducedMotion) {
+  document.querySelectorAll('.node').forEach((n) => {
+    ScrollTrigger.create({
+      trigger: n,
+      start: 'top 62%',
+      onEnter: () => n.classList.add('is-on'),
+      onLeaveBack: () => n.classList.remove('is-on'),
+    });
+  });
+}
 
 // hero: scattered tales gather into a ring as you scroll into "the bet"
 const canvas = document.querySelector('.hero-canvas');
@@ -506,35 +565,6 @@ import('./hero.js').then(({ createHero }) => {
   );
 });
 
-// chapter titles stay with you while you read (wide screens)
-ScrollTrigger.matchMedia({
-  '(min-width: 900px)': () => {
-    document.querySelectorAll('.chapter').forEach((ch) => {
-      const pin = ch.querySelector('.chapter__pin');
-      ScrollTrigger.create({
-        trigger: ch,
-        pin,
-        start: 'top 112px',
-        end: () => `bottom ${112 + pin.offsetHeight + 64}px`,
-        pinSpacing: false,
-      });
-      if (!reducedMotion) {
-        // the old title steps back as the next chapter arrives
-        gsap.to(pin, {
-          opacity: 0,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: ch,
-            start: () => `bottom ${112 + pin.offsetHeight + 64 + 160}px`,
-            end: () => `bottom ${112 + pin.offsetHeight + 64}px`,
-            scrub: true,
-          },
-        });
-      }
-    });
-  },
-});
-
 if (!reducedMotion) {
   // hero title: lines rise once on load
   gsap.from('.hero__title .line > span', {
@@ -544,7 +574,7 @@ if (!reducedMotion) {
     stagger: 0.12,
     delay: 0.15,
   });
-  gsap.from('.hero__status, .hero__foot', { opacity: 0, duration: 1.2, delay: 0.7, ease: 'power2.out' });
+  gsap.from('.hero__foot', { opacity: 0, duration: 1.2, delay: 0.7, ease: 'power2.out' });
 
   // the bet: words darken into place, finishing as the ring closes
   gsap.fromTo(
