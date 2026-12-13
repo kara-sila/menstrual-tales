@@ -21,6 +21,10 @@
 export const thesis = {
   title: 'Menstrual Tales',
   status: 'Thesis in progress',
+  // Optional. Leave as null to hide. e.g. author: 'Your Name'
+  author: null,
+  // Optional. e.g. updated: 'December 2026'
+  updated: null,
   bet:
     'Menstrual tales, as collective knowledge, can help shape alternative futures through speculation, fiction and collective futuring.',
   stage: 'Literature review',
@@ -125,7 +129,7 @@ export const chapters = [
             n: '3.1.2',
             title: 'Participatory Design',
             text: [
-              'Within HCI and design research, [[design futuring is increasingly used to stimulate thinking and discussion about alternative presents and preferable futures|kozubaev2020, auger2013]]. While not strictly defined, this term broadly encompasses future-oriented methods like [[speculative design|doneruby2013]], [[design fiction|bosch2012, bleecker2022]], [[critical design|dunne2018]], and [[adversarial design|disalvo2012]], all of which aim to challenge dominant narratives and create space for critical refection on societal values.',
+              'Within HCI and design research, [[design futuring is increasingly used to stimulate thinking and discussion about alternative presents and preferable futures|kozubaev2020, auger2013]]. While not strictly defined, this term broadly encompasses future-oriented methods like [[speculative design|doneruby2013]], [[design fiction|bosch2012, bleecker2022]], [[critical design|dunne2018]], and [[adversarial design|disalvo2012]], all of which aim to challenge dominant narratives and create space for critical reflection on societal values.',
             ],
           },
           { n: '3.1.3', title: 'Collective Futuring', text: null },

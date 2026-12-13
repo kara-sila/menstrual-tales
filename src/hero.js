@@ -22,6 +22,8 @@ const vertex = /* glsl */ `
   uniform float uMotion;
   uniform float uPixelRatio;
   uniform float uSize;
+  uniform float uR;
+  uniform float uTilt;
   attribute vec3 aScatter;
   attribute vec3 aRing;
   attribute float aDelay;
@@ -46,12 +48,12 @@ const vertex = /* glsl */ `
     // the ring turns slowly, and breathes a little
     float ang = uTime * 0.06 * uMotion;
     float c = cos(ang), s = sin(ang);
-    vec3 r = vec3(c * aRing.x - s * aRing.y, s * aRing.x + c * aRing.y, aRing.z);
+    vec3 r = vec3(c * aRing.x - s * aRing.y, s * aRing.x + c * aRing.y, aRing.z) * vec3(uR, uR, 1.0);
     r *= 1.0 + sin(uTime * 0.5 + aSeed * 6.28) * 0.012 * uMotion;
 
     vec3 p = mix(a, r, t);
     // tilt the whole ring towards the viewer
-    float tilt = -0.95;
+    float tilt = uTilt;
     p = vec3(p.x, p.y * cos(tilt) - p.z * sin(tilt), p.y * sin(tilt) + p.z * cos(tilt));
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -95,7 +97,6 @@ export function createHero(canvas, { reducedMotion }) {
 
   const small = window.matchMedia('(max-width: 760px)').matches;
   const count = small ? 420 : 900;
-  const R = small ? 2.2 : 2.9;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(40, 1, 0.1, 50);
@@ -117,7 +118,8 @@ export function createHero(canvas, { reducedMotion }) {
 
     // ring: a soft band with some thickness
     const a = (i / count) * Math.PI * 2 + rnd() * 0.05;
-    const band = R + (rnd() - 0.5) * 0.38 * (rnd() < 0.85 ? 1 : 3);
+    // unit ring; its radius (uR) follows the screen shape
+    const band = 1 + ((rnd() - 0.5) * 0.38 * (rnd() < 0.85 ? 1 : 3)) / 2.9;
     ring[i * 3] = Math.cos(a) * band;
     ring[i * 3 + 1] = Math.sin(a) * band;
     ring[i * 3 + 2] = (rnd() - 0.5) * 0.3;
@@ -142,6 +144,8 @@ export function createHero(canvas, { reducedMotion }) {
     uMotion: { value: reducedMotion ? 0 : 1 },
     uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
     uSize: { value: small ? 10 : 12 },
+    uR: { value: 2.9 },
+    uTilt: { value: -0.7 },
   };
   const mat = new ShaderMaterial({
     vertexShader: vertex,
@@ -162,6 +166,11 @@ export function createHero(canvas, { reducedMotion }) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // keep the whole ring on screen: at most ~88% of the visible half-width
+    const halfW = Math.tan((camera.fov / 2) * (Math.PI / 180)) * camera.position.z * camera.aspect;
+    uniforms.uR.value = Math.min(2.9, halfW * 0.88);
+    // narrow screens see a rounder ring, wide ones a tilted ellipse
+    uniforms.uTilt.value = camera.aspect < 1 ? -0.3 : -0.7;
     render();
   }
 

@@ -21,9 +21,13 @@ const esc = (s) =>
 const slug = (n) => 's-' + n.replace(/\./g, '-');
 const CITE = /\[\[([^|\]]+)\|([^\]]+)\]\]/g;
 
-function refKeys(str) {
-  return str.split(',').map((k) => k.trim()).filter(Boolean);
-}
+const refKeys = (str) =>
+  str
+    .split(',')
+    .map((k) => k.trim())
+    .filter((k) => references[k]);
+
+const hasText = (s) => !!(s.text && s.text.length);
 
 // all subsections, flattened, in reading order
 function flatSections() {
@@ -36,6 +40,7 @@ function flatSections() {
   }
   return out;
 }
+const allSections = flatSections();
 
 function refsIn(section) {
   const keys = [];
@@ -47,27 +52,29 @@ function refsIn(section) {
   return keys;
 }
 
-function renderParagraph(p) {
+const refId = (secN, key) => `ref-${secN.replace(/\./g, '-')}-${key}`;
+
+function renderParagraph(p, secN) {
   let html = '';
   let last = 0;
   for (const m of p.matchAll(CITE)) {
     html += esc(p.slice(last, m.index));
-    const keys = refKeys(m[2]).filter((k) => references[k]);
+    const keys = refKeys(m[2]);
     const label = keys.map((k) => references[k].cite).join('; ');
-    html += `<span class="cite" tabindex="0" data-refs="${esc(keys.join(','))}" aria-label="${esc(m[1])}, cited: ${esc(label)}">${esc(m[1])}</span>`;
+    // a real link to the reference entry; the hover card is an enhancement
+    html += `<a class="cite" href="#${refId(secN, keys[0])}" data-refs="${esc(keys.join(','))}" aria-describedby="cite-card">${esc(m[1])}<span class="sr"> (source: ${esc(label)})</span></a>`;
     last = m.index + m[0].length;
   }
   html += esc(p.slice(last));
   return `<p>${html}</p>`;
 }
 
-function refTitle(r) {
-  return r.title ? esc(r.title) : '<span class="todo">Add title</span>';
-}
+const refTitle = (r) => (r.title ? esc(r.title) : '<span class="todo">Add title</span>');
 
 /* ───────────────────────── sections ───────────────────────── */
 
 function hero() {
+  const by = thesis.author ? `<p class="hero__by">${esc(thesis.author)}</p>` : '';
   return `
   <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="hero__grid" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -76,40 +83,45 @@ function hero() {
       <span class="line"><span>Menstrual</span></span>
       <span class="line"><span><em>Tales</em></span></span>
     </h1>
-    <p class="label hero__cue" aria-hidden="true">Scroll</p>
+    <div class="hero__foot">${by}<p class="label hero__cue" aria-hidden="true">Scroll</p></div>
   </section>`;
 }
 
 function bet() {
-  const words = thesis.bet.split(' ').map((w) => `<span class="w">${esc(w)}</span>`).join(' ');
+  const words = thesis.bet
+    .split(' ')
+    .map((w) => `<span class="w">${esc(w)}</span>`)
+    .join(' ');
   return `
-  <section class="bet" aria-labelledby="bet-label">
-    <p class="label" id="bet-label">The bet</p>
+  <section class="bet" aria-labelledby="bet-h">
+    <h2 class="sr" id="bet-h">The bet</h2>
     <p class="bet__text">${words}</p>
   </section>`;
 }
 
 function framework() {
   const cards = chapters
-    .map(
-      (ch) => `
-    <li class="pillar reveal">
-      <a href="#ch-${ch.n}">
-        <span class="pillar__n">${ch.n}</span>
-        <h3 class="pillar__title">${esc(ch.title)}</h3>
+    .map((ch) => {
+      const secs = allSections.filter((s) => s.chapter === ch.n);
+      const written = secs.filter(hasText).length;
+      return `
+    <li class="pillar">
+      <a href="#ch-${ch.n}" aria-labelledby="pillar-${ch.n}">
+        <span class="pillar__n" aria-hidden="true">${ch.n}</span>
+        <p class="pillar__title" id="pillar-${ch.n}">${esc(ch.title)}</p>
         <ul class="pillar__subs">
           ${ch.sections.map((s) => `<li><span>${s.n}</span>${esc(s.title)}</li>`).join('')}
         </ul>
-        <span class="pillar__go label">Read chapter <span aria-hidden="true">→</span></span>
+        <span class="pillar__meta"><span>${written} of ${secs.length} drafted</span><span aria-hidden="true">→</span></span>
       </a>
-    </li>`
-    )
+    </li>`;
+    })
     .join('');
   return `
   <section class="framework light" id="framework" aria-labelledby="fw-h">
-    <header class="section-head reveal">
-      <p class="label">Conceptual framework</p>
+    <header class="section-head">
       <h2 id="fw-h">Four pillars</h2>
+      <p class="section-head__note">The conceptual framework, chapter by chapter. In the writing below, highlighted phrases open their sources: hover, tap or tab to them.</p>
     </header>
     <ol class="pillars">${cards}</ol>
   </section>`;
@@ -120,38 +132,38 @@ function imageSlot(img) {
   if (img.src) {
     return `<figure class="figure"><img src="${esc(img.src)}" alt="${esc(img.alt || '')}" loading="lazy" decoding="async" /></figure>`;
   }
-  return `<figure class="figure figure--empty" aria-label="Image placeholder"><span class="label">Image placeholder</span><span>${esc(img.hint || 'Add an image in content.js')}</span></figure>`;
+  return `<figure class="figure figure--empty"><span class="label">Image placeholder</span><span>${esc(img.hint || 'Add an image in content.js')}</span></figure>`;
 }
 
 function body(sec) {
-  if (!sec.text || !sec.text.length) {
-    return `<p class="pending"><span class="label">Writing in progress</span></p>`;
-  }
-  const keys = refsIn(sec).filter((k) => references[k]);
+  const keys = refsIn(sec);
   const list = keys.length
     ? `<div class="refs">
-        <p class="label">References</p>
+        <h${sec.n.split('.').length + 2} class="label">References</h${sec.n.split('.').length + 2}>
         <ul>${keys
           .map(
             (k) =>
-              `<li data-ref="${k}"><span class="refs__cite">${esc(references[k].cite)}</span><span class="refs__title">${refTitle(references[k])}</span></li>`
+              `<li id="${refId(sec.n, k)}" data-ref="${k}" tabindex="0"><span class="refs__cite">${esc(references[k].cite)}</span><span class="refs__title">${refTitle(references[k])}</span></li>`
           )
           .join('')}</ul>
       </div>`
     : '';
-  return `<div class="prose">${sec.text.map(renderParagraph).join('')}</div>${list}`;
+  return `<div class="prose">${sec.text.map((p) => renderParagraph(p, sec.n)).join('')}</div>${list}`;
 }
 
 function sub(sec, level) {
   const H = level === 3 ? 'h3' : 'h4';
   const kids = (sec.children || []).map((c) => sub(c, 4)).join('');
+  const written = hasText(sec);
+  const empty = !written && !kids;
   return `
-  <article class="sub sub--l${level}" id="${slug(sec.n)}" aria-labelledby="${slug(sec.n)}-h">
-    <div class="sub__head reveal">
+  <article class="sub sub--l${level}${empty ? ' sub--empty' : ''}" id="${slug(sec.n)}" aria-labelledby="${slug(sec.n)}-h">
+    <div class="sub__head">
       <span class="sub__n">${sec.n}</span>
       <${H} id="${slug(sec.n)}-h">${esc(sec.title)}</${H}>
+      ${empty ? '<span class="tag">In progress</span>' : ''}
     </div>
-    <div class="sub__body reveal">${body(sec)}${imageSlot(sec.image)}</div>
+    ${written ? `<div class="sub__body">${body(sec)}${imageSlot(sec.image)}</div>` : imageSlot(sec.image)}
     ${kids ? `<div class="sub__children">${kids}</div>` : ''}
   </article>`;
 }
@@ -165,9 +177,8 @@ function chapterSections() {
     <section class="chapter light" id="ch-${ch.n}" aria-labelledby="ch-${ch.n}-h">
       <div class="chapter__head">
         <div class="chapter__pin">
-          <p class="label">Chapter ${ch.n}</p>
           <span class="chapter__n" aria-hidden="true">${ch.n}</span>
-          <h2 id="ch-${ch.n}-h">${esc(ch.title)}</h2>
+          <h2 id="ch-${ch.n}-h"><span class="sr">Chapter ${ch.n}: </span>${esc(ch.title)}</h2>
         </div>
       </div>
       <div class="chapter__body">
@@ -180,149 +191,213 @@ function chapterSections() {
 }
 
 function connections() {
-  const secs = flatSections();
   const keys = Object.keys(references);
-  const used = Object.fromEntries(secs.map((s) => [s.n, refsIn(s)]));
-  const head = secs
-    .map((s) => `<th scope="col"><a href="#${slug(s.n)}" title="${esc(s.title)}">${s.n}</a></th>`)
+  const used = Object.fromEntries(allSections.map((s) => [s.n, refsIn(s)]));
+
+  const groups = chapters
+    .map((ch) => {
+      const span = allSections.filter((s) => s.chapter === ch.n).length;
+      return `<th scope="colgroup" colspan="${span}" class="grp"><a href="#ch-${ch.n}" title="${esc(ch.title)}" aria-label="Chapter ${ch.n}: ${esc(ch.title)}">Chapter ${ch.n}</a></th>`;
+    })
+    .join('');
+  const head = allSections
+    .map(
+      (s) =>
+        `<th scope="col"><a href="#${slug(s.n)}" title="${esc(s.title)}" aria-label="${s.n} ${esc(s.title)}">${s.n}</a></th>`
+    )
     .join('');
   const rows = keys
     .map((k) => {
-      const cells = secs
+      const cells = allSections
         .map((s) =>
           used[s.n].includes(k)
-            ? `<td class="on"><span class="node" aria-label="Cited in ${s.n}"></span></td>`
-            : '<td><span class="sr">—</span></td>'
+            ? `<td class="on"><span class="node"></span><span class="sr">Cited in ${s.n}</span></td>`
+            : '<td></td>'
         )
         .join('');
       return `<tr><th scope="row">${esc(references[k].cite)}</th>${cells}</tr>`;
     })
     .join('');
 
+  // the same data as a list, for narrow screens
+  const list = keys
+    .map((k) => {
+      const where = allSections.filter((s) => used[s.n].includes(k));
+      return `<li><span class="cx-list__ref">${esc(references[k].cite)}</span><span class="cx-list__to">${
+        where.length
+          ? where.map((s) => `<a href="#${slug(s.n)}">${s.n} ${esc(s.title)}</a>`).join('')
+          : '<span class="todo">Not cited yet</span>'
+      }</span></li>`;
+    })
+    .join('');
+
   return `
   <section class="connections" id="connections" aria-labelledby="cx-h">
-    <header class="section-head reveal">
-      <p class="label">References × chapters</p>
+    <header class="section-head">
       <h2 id="cx-h">Connections</h2>
       <p class="section-head__note">Each dot is a place where a reference supports the writing. The grid fills in as the writing grows.</p>
     </header>
-    <div class="matrix reveal" tabindex="0" role="region" aria-label="Connections grid, scrolls sideways">
+    <div class="matrix" tabindex="0" role="region" aria-label="Connections grid, scrolls sideways">
       <table>
-        <thead><tr><th scope="col"><span class="sr">Reference</span></th>${head}</tr></thead>
+        <thead>
+          <tr><td></td>${groups}</tr>
+          <tr><th scope="col"><span class="sr">Reference</span></th>${head}</tr>
+        </thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
+    <ul class="cx-list">${list}</ul>
   </section>`;
 }
 
 function now() {
-  const secs = flatSections();
-  const written = secs.filter((s) => s.text && s.text.length).length;
+  const drafted = allSections.filter(hasText);
   const refCount = Object.keys(references).length;
+  const updated = thesis.updated ? ` Last updated ${esc(thesis.updated)}.` : '';
   const steps = thesis.nextSteps.length
-    ? `<ul class="steps">${thesis.nextSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
-    : `<p class="pending"><span class="label">Next steps: add them in content.js</span></p>`;
+    ? `<h3 class="label">Next steps</h3><ul class="steps">${thesis.nextSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
+    : '';
   return `
   <section class="now light" id="now" aria-labelledby="now-h">
-    <header class="section-head reveal">
-      <p class="label">Where I am now</p>
-      <h2 id="now-h">${esc(thesis.stage)}</h2>
-      <p class="section-head__note">${esc(thesis.stageNote)}</p>
+    <header class="section-head">
+      <h2 id="now-h">Where I am now</h2>
     </header>
-    <dl class="tally reveal">
-      <div><dt>Subchapters with writing</dt><dd>${written}<span>/${secs.length}</span></dd></div>
-      <div><dt>References gathered</dt><dd>${refCount}</dd></div>
-      <div><dt>Chapters</dt><dd>${chapters.length}</dd></div>
-    </dl>
-    <div class="reveal">${steps}</div>
-  </section>
-  <footer class="foot light">
-    <span>${esc(thesis.title)}</span>
-    <span class="label">${esc(thesis.status)}</span>
-  </footer>`;
+    <div class="now__grid">
+      <p class="now__lead">
+        <strong>${esc(thesis.stage)}.</strong> ${esc(thesis.stageNote)}
+        So far ${drafted.length} of ${allSections.length} subchapters are drafted and ${refCount} references are gathered.${updated}
+      </p>
+      <div class="now__side">
+        ${
+          drafted.length
+            ? `<h3 class="label">Read the draft</h3><ul class="drafts">${drafted
+                .map((s) => `<li><a href="#${slug(s.n)}"><span>${s.n}</span>${esc(s.title)}<span aria-hidden="true">→</span></a></li>`)
+                .join('')}</ul>`
+            : ''
+        }
+        ${steps}
+      </div>
+    </div>
+  </section>`;
 }
 
-document.getElementById('app').innerHTML =
-  hero() + bet() + framework() + chapterSections() + connections() + now();
+function footer() {
+  return `
+    <span>${esc(thesis.title)}${thesis.author ? ` · ${esc(thesis.author)}` : ''}</span>
+    <span class="label">${esc(thesis.status)}</span>`;
+}
+
+document.getElementById('app').innerHTML = hero() + bet() + framework() + chapterSections() + connections() + now();
+document.getElementById('foot').innerHTML = footer();
 
 /* ───────────────────────── citations ───────────────────────── */
 
 const card = document.getElementById('cite-card');
 let activeCite = null;
+let openedBy = null; // 'pointer' | 'focus' | 'tap'
 
-function setRelated(keys, on) {
+function setRelated(el, keys, on) {
+  const scope = el.closest('.sub__body');
   for (const k of keys) {
-    document.querySelectorAll(`.refs li[data-ref="${k}"]`).forEach((li) => li.classList.toggle('is-on', on));
+    scope.querySelectorAll(`.refs li[data-ref="${k}"]`).forEach((li) => li.classList.toggle('is-on', on));
   }
 }
 
-function showCard(el) {
-  if (activeCite && activeCite !== el) hideCard();
-  activeCite = el;
-  const keys = el.dataset.refs.split(',');
-  card.innerHTML = keys
-    .map((k) => {
-      const r = references[k];
-      return `<div class="cite-card__item">
-        <p class="cite-card__cite">${esc(r.cite)}</p>
-        <p class="cite-card__title">${refTitle(r)}</p>
-        ${r.source ? `<p class="cite-card__src">${esc(r.source)}</p>` : ''}
-      </div>`;
-    })
-    .join('');
-  card.hidden = false;
-  el.classList.add('is-on');
-  setRelated(keys, true);
-
-  const rect = el.getClientRects();
-  const box = rect[rect.length - 1] || el.getBoundingClientRect();
+function placeCard(el) {
+  const rects = el.getClientRects();
+  const box = rects[rects.length - 1] || el.getBoundingClientRect();
   const cw = card.offsetWidth;
   const ch = card.offsetHeight;
-  let x = Math.min(Math.max(12, box.left), window.innerWidth - cw - 12);
+  const x = Math.min(Math.max(12, box.left), window.innerWidth - cw - 12);
   let y = box.bottom + 10;
-  if (y + ch > window.innerHeight - 12) y = Math.max(12, el.getClientRects()[0].top - ch - 10);
+  if (y + ch > window.innerHeight - 12) y = Math.max(12, rects[0].top - ch - 10);
   card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  card.classList.remove('is-in');
-  void card.offsetWidth;
-  card.classList.add('is-in');
+}
+
+function showCard(el, source) {
+  if (activeCite && activeCite !== el) hideCard();
+  const keys = el.dataset.refs.split(',');
+  if (activeCite !== el) {
+    card.innerHTML = keys
+      .map((k) => {
+        const r = references[k];
+        return `<div class="cite-card__item">
+          <p class="cite-card__cite">${esc(r.cite)}</p>
+          <p class="cite-card__title">${refTitle(r)}</p>
+          ${r.source ? `<p class="cite-card__src">${esc(r.source)}</p>` : ''}
+        </div>`;
+      })
+      .join('');
+    card.hidden = false;
+    card.classList.remove('is-in');
+    void card.offsetWidth;
+    card.classList.add('is-in');
+  }
+  activeCite = el;
+  openedBy = source;
+  el.classList.add('is-on');
+  setRelated(el, keys, true);
+  placeCard(el);
 }
 
 function hideCard() {
   if (!activeCite) return;
   activeCite.classList.remove('is-on');
-  setRelated(activeCite.dataset.refs.split(','), false);
+  setRelated(activeCite, activeCite.dataset.refs.split(','), false);
   activeCite = null;
+  openedBy = null;
   card.hidden = true;
   card.classList.remove('is-in');
 }
 
+// keyboard-opened cards follow their phrase; pointer-opened ones close on scroll
+function onScroll() {
+  if (!activeCite) return;
+  if (openedBy === 'focus') placeCard(activeCite);
+  else hideCard();
+}
+
 document.querySelectorAll('.cite').forEach((el) => {
-  el.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && showCard(el));
-  el.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && hideCard());
-  el.addEventListener('focus', () => showCard(el));
-  el.addEventListener('blur', hideCard);
+  el.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && showCard(el, 'pointer'));
+  el.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && openedBy === 'pointer' && hideCard());
+  el.addEventListener('focus', () => {
+    if (el.matches(':focus-visible')) showCard(el, 'focus');
+  });
+  el.addEventListener('blur', () => openedBy === 'focus' && hideCard());
   el.addEventListener('click', (e) => {
+    e.preventDefault();
     e.stopPropagation();
-    activeCite === el && document.activeElement !== el ? hideCard() : showCard(el);
+    if (e.pointerType && e.pointerType !== 'mouse') {
+      // touch: tap opens, tapping the same phrase again closes
+      activeCite === el ? hideCard() : showCard(el, 'tap');
+    } else if (!e.pointerType || e.detail === 0) {
+      // keyboard Enter: jump to the reference entry
+      const target = document.getElementById(el.getAttribute('href').slice(1));
+      target?.focus();
+    }
   });
 });
-document.addEventListener('click', hideCard);
+document.addEventListener('click', (e) => !e.target.closest('.cite') && hideCard());
 document.addEventListener('keydown', (e) => e.key === 'Escape' && hideCard());
-window.addEventListener('scroll', hideCard, { passive: true });
+window.addEventListener('scroll', onScroll, { passive: true });
 
-// hovering a reference in the list lights up the words it supports
+// a reference in the list lights up the words it supports (hover, focus or tap)
 document.querySelectorAll('.refs li[data-ref]').forEach((li) => {
   const k = li.dataset.ref;
   const spans = () =>
     [...li.closest('.sub__body').querySelectorAll('.cite')].filter((s) => s.dataset.refs.split(',').includes(k));
-  li.addEventListener('pointerenter', () => {
+  const on = () => {
     li.classList.add('is-on');
     spans().forEach((s) => s.classList.add('is-on'));
-  });
-  li.addEventListener('pointerleave', () => {
+  };
+  const off = () => {
     li.classList.remove('is-on');
     spans().forEach((s) => s.classList.remove('is-on'));
-  });
+  };
+  li.addEventListener('pointerenter', on);
+  li.addEventListener('pointerleave', off);
+  li.addEventListener('focus', on);
+  li.addEventListener('blur', off);
 });
 
 /* ───────────────────────── scroll & motion ───────────────────────── */
@@ -335,27 +410,53 @@ if (!reducedMotion && !coarse) {
     smooth: 1.1,
     smoothTouch: 0,
   });
-  smoother.content().addEventListener('scroll', hideCard);
-  ScrollTrigger.addEventListener('scrollStart', hideCard);
+  ScrollTrigger.addEventListener('scrollStart', () => openedBy !== 'focus' && hideCard());
 }
 document.documentElement.classList.toggle('is-smooth', !!smoother);
 
 // in-page links go through the smoother so they glide instead of jump
-document.querySelectorAll('a[href^="#"]').forEach((a) => {
+document.querySelectorAll('a[href^="#"]:not(.cite)').forEach((a) => {
   a.addEventListener('click', (e) => {
     const id = a.getAttribute('href');
     const target = id === '#top' ? document.body : document.querySelector(id);
     if (!target) return;
     e.preventDefault();
-    if (smoother) smoother.scrollTo(id === '#top' ? 0 : target, true, 'top 72px');
-    else (id === '#top' ? window.scrollTo({ top: 0 }) : target.scrollIntoView());
+    if (smoother) smoother.scrollTo(id === '#top' ? 0 : target, true, 'top 80px');
+    else if (id === '#top') window.scrollTo({ top: 0 });
+    else target.scrollIntoView();
     history.replaceState(null, '', id);
     if (id !== '#top') {
-      target.setAttribute('tabindex', '-1');
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
     }
   });
 });
+
+// nav: mark the section you are in
+const navLinks = [...document.querySelectorAll('.nav nav a')];
+navLinks.forEach((a) => {
+  const sec = document.querySelector(a.getAttribute('href'));
+  if (!sec) return;
+  ScrollTrigger.create({
+    trigger: sec,
+    start: 'top 50%',
+    end: 'bottom 50%',
+    onToggle: (st) => {
+      if (st.isActive) navLinks.forEach((l) => l.toggleAttribute('aria-current', l === a));
+      else if (a.hasAttribute('aria-current')) a.removeAttribute('aria-current');
+    },
+  });
+});
+// nav: switch to its light variant over light sections
+const nav = document.querySelector('.nav');
+const lightTriggers = [...document.querySelectorAll('.light')].map((sec) =>
+  ScrollTrigger.create({
+    trigger: sec,
+    start: 'top 40px',
+    end: 'bottom 40px',
+    onToggle: () => nav.classList.toggle('nav--light', lightTriggers.some((t) => t.isActive)),
+  })
+);
 
 // hero: scattered tales gather into a ring as you scroll into "the bet"
 const canvas = document.querySelector('.hero-canvas');
@@ -363,7 +464,7 @@ const canvas = document.querySelector('.hero-canvas');
 import('./hero.js').then(({ createHero }) => {
   const scene = createHero(canvas, { reducedMotion });
   if (!scene) return canvas.remove();
-  if (!reducedMotion) gsap.from(canvas, { opacity: 0, duration: 1.6, ease: 'power2.out' });
+
   ScrollTrigger.create({
     trigger: '.hero',
     start: 'top top',
@@ -378,13 +479,28 @@ import('./hero.js').then(({ createHero }) => {
     end: 'bottom top',
     onToggle: (st) => scene.setActive(st.isActive),
   });
-  if (!reducedMotion) scene.setActive(true);
+
+  if (reducedMotion) {
+    // no movement: the finished ring simply appears around the bet
+    gsap.set(canvas, { autoAlpha: 0 });
+    ScrollTrigger.create({
+      trigger: '.bet',
+      start: 'top 60%',
+      end: 'bottom 30%',
+      onToggle: (st) => gsap.set(canvas, { autoAlpha: st.isActive ? 1 : 0 }),
+    });
+    return;
+  }
+
+  scene.setActive(true);
+  gsap.from(canvas, { opacity: 0, duration: 1.6, ease: 'power2.out' });
   gsap.fromTo(
     canvas,
     { autoAlpha: 1 },
     {
       autoAlpha: 0,
       ease: 'none',
+      immediateRender: false,
       scrollTrigger: { trigger: '.bet', start: 'bottom 85%', end: 'bottom 15%', scrub: true },
     }
   );
@@ -398,10 +514,23 @@ ScrollTrigger.matchMedia({
       ScrollTrigger.create({
         trigger: ch,
         pin,
-        start: 'top 96px',
-        end: () => `bottom ${96 + pin.offsetHeight + 48}px`,
+        start: 'top 112px',
+        end: () => `bottom ${112 + pin.offsetHeight + 64}px`,
         pinSpacing: false,
       });
+      if (!reducedMotion) {
+        // the old title steps back as the next chapter arrives
+        gsap.to(pin, {
+          opacity: 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: ch,
+            start: () => `bottom ${112 + pin.offsetHeight + 64 + 160}px`,
+            end: () => `bottom ${112 + pin.offsetHeight + 64}px`,
+            scrub: true,
+          },
+        });
+      }
     });
   },
 });
@@ -415,28 +544,19 @@ if (!reducedMotion) {
     stagger: 0.12,
     delay: 0.15,
   });
-  gsap.from('.hero__status, .hero__cue', { autoAlpha: 0, duration: 1.2, delay: 0.7, ease: 'power2.out' });
+  gsap.from('.hero__status, .hero__foot', { opacity: 0, duration: 1.2, delay: 0.7, ease: 'power2.out' });
 
-  // the bet: words darken into place as you read down
+  // the bet: words darken into place, finishing as the ring closes
   gsap.fromTo(
     '.bet__text .w',
-    { opacity: 0.18 },
+    { opacity: 0.35 },
     {
       opacity: 1,
       ease: 'none',
       stagger: 0.08,
-      scrollTrigger: { trigger: '.bet__text', start: 'top 80%', end: 'bottom 45%', scrub: true },
+      scrollTrigger: { trigger: '.bet__text', start: 'top 85%', end: 'center 58%', scrub: true },
     }
   );
-
-  // everything else: a quiet fade-up, once
-  gsap.set('.reveal', { autoAlpha: 0, y: 24 });
-  ScrollTrigger.batch('.reveal', {
-    start: 'top 88%',
-    once: true,
-    onEnter: (els) =>
-      gsap.to(els, { autoAlpha: 1, y: 0, duration: 0.9, ease: 'power3.out', stagger: 0.08, overwrite: true }),
-  });
 }
 
 // fonts can change heights; re-measure after they load
