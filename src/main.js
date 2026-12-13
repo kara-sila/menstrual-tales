@@ -255,37 +255,6 @@ function connections() {
   </section>`;
 }
 
-function now() {
-  const drafted = allSections.filter(hasText);
-  const refCount = Object.keys(references).length;
-  const updated = thesis.updated ? ` Last updated ${esc(thesis.updated)}.` : '';
-  const steps = thesis.nextSteps.length
-    ? `<h3 class="label">Next steps</h3><ul class="steps">${thesis.nextSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
-    : '';
-  return `
-  <section class="now light" id="now" aria-labelledby="now-h">
-    <header class="section-head">
-      <h2 id="now-h">Where I am now</h2>
-    </header>
-    <div class="now__grid">
-      <p class="now__lead">
-        <strong>${esc(thesis.stage)}.</strong> ${esc(thesis.stageNote)}
-        So far ${drafted.length} of ${allSections.length} subchapters are drafted and ${refCount} references are gathered.${updated}
-      </p>
-      <div class="now__side">
-        ${
-          drafted.length
-            ? `<h3 class="label">Read the draft</h3><ul class="drafts">${drafted
-                .map((s) => `<li><a href="#${slug(s.n)}"><span>${s.n}</span>${esc(s.title)}<span aria-hidden="true">→</span></a></li>`)
-                .join('')}</ul>`
-            : ''
-        }
-        ${steps}
-      </div>
-    </div>
-  </section>`;
-}
-
 function footer() {
   return `
     <span>${esc(thesis.title)}${thesis.author ? ` · ${esc(thesis.author)}` : ''}</span>
@@ -293,7 +262,7 @@ function footer() {
 }
 
 document.querySelector('.nav__status').textContent = thesis.status;
-document.getElementById('app').innerHTML = hero() + bet() + chaptersIndex() + timeline() + connections() + now();
+document.getElementById('app').innerHTML = hero() + bet() + chaptersIndex() + timeline() + connections();
 document.getElementById('foot').innerHTML = footer();
 
 /* ───────────────────────── citations ───────────────────────── */
@@ -459,8 +428,9 @@ navLinks.forEach((a) => {
 // the chapter marker does the same for the section at the bottom of the screen
 const root = document.documentElement;
 const nav = document.querySelector('.nav');
-const bands = [...document.querySelectorAll('.hero, .bet, .index, .chapter, .connections, .now, #foot')];
-const bgOf = (sec) => (sec.matches('.hero, .bet') ? 'transparent' : getComputedStyle(sec).backgroundColor);
+const bands = [...document.querySelectorAll('.hero, .bet, .index, .chapter, .connections, #foot')];
+// hero and bet sit on the page's plum; the nav uses it too so the big title never shows through
+const bgOf = (sec) => getComputedStyle(sec.matches('.hero, .bet') ? document.body : sec).backgroundColor;
 bands.forEach((sec) => {
   ScrollTrigger.create({
     trigger: sec,

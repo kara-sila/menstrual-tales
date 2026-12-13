@@ -814,87 +814,6 @@ h2 {
   display: none;
 }
 
-/* ───────────────────────── now ───────────────────────── */
-.now {
-  padding: var(--section) var(--pad) clamp(80px, 10vw, 140px);
-}
-.now > * {
-  max-width: var(--max);
-  margin-left: auto;
-  margin-right: auto;
-}
-.now__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: clamp(32px, 6vw, 96px);
-  padding-top: 28px;
-  border-top: 1px solid var(--line-light);
-}
-.now__lead {
-  max-width: 28ch;
-  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  text-wrap: pretty;
-}
-.now__lead strong {
-  font-weight: 400;
-  color: var(--oxblood);
-}
-.now__side {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-.now__side .label {
-  color: var(--moss-ink);
-}
-.now__side .label:not(:first-child) {
-  margin-top: 20px;
-}
-.drafts a {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line-light);
-  border-bottom: 1px solid var(--line-light);
-  font-size: 1.0625rem;
-  font-weight: 500;
-}
-.drafts a span:first-child {
-  font-size: 0.8125rem;
-  color: var(--oxblood);
-  font-variant-numeric: tabular-nums;
-}
-.drafts a span:last-child {
-  margin-left: auto;
-  transition: transform 300ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .drafts a:hover span:last-child {
-    transform: translateX(4px);
-  }
-}
-.steps {
-  display: grid;
-  gap: 10px;
-  max-width: 62ch;
-}
-.steps li {
-  padding-left: 22px;
-  position: relative;
-}
-.steps li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.8em;
-  width: 10px;
-  height: 1px;
-  background: var(--oxblood);
-}
-
 .foot {
   display: flex;
   justify-content: space-between;
@@ -910,9 +829,6 @@ h2 {
 
 /* ───────────────────────── smaller screens ───────────────────────── */
 @media (max-width: 899px) {
-  .now__grid {
-    grid-template-columns: 1fr;
-  }
   .chapter {
     --rail: 28px;
     grid-template-columns: var(--rail) minmax(0, 1fr);

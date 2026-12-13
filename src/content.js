@@ -23,15 +23,8 @@ export const thesis = {
   status: 'Thesis in progress',
   // Optional. Leave as null to hide. e.g. author: 'Your Name'
   author: null,
-  // Optional. e.g. updated: 'December 2026'
-  updated: null,
   bet:
     'Menstrual tales, as collective knowledge, can help shape alternative futures through speculation, fiction and collective futuring.',
-  stage: 'Literature review',
-  stageNote:
-    'Finding references, building the conceptual framework and shaping the main pillars.',
-  // Add your next steps here as short lines.
-  nextSteps: [],
 };
 
 /*
