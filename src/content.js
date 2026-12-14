@@ -155,7 +155,7 @@ export const chapters = [
     n: '2',
     title: 'Menstruation, Pain & Care',
     intro: [
-      'This chapter sets the ground the tales grow from: a cycle that is common yet treated as abnormal, a pain that is widespread yet rarely taken seriously, and the forms of care people build. Each section asks what this ground means for the tales.',
+      'This chapter sets the ground the tales grow from: a cycle that is common yet treated as abnormal, a pain that is widespread yet rarely taken seriously, and the forms of care people build.',
     ],
     sections: [
       {
