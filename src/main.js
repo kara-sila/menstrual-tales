@@ -42,9 +42,12 @@ function flatSections() {
 }
 const allSections = flatSections();
 
+// every string of a block of text, list items included
+const strings = (text) => (text || []).flatMap((p) => (typeof p === 'string' ? [p] : p.list || []));
+
 function refsIn(section) {
   const keys = [];
-  for (const p of section.text || []) {
+  for (const p of strings(section.text)) {
     for (const m of p.matchAll(CITE)) {
       for (const k of refKeys(m[2])) if (!keys.includes(k)) keys.push(k);
     }
@@ -54,7 +57,7 @@ function refsIn(section) {
 
 const refId = (secN, key) => `ref-${secN.replace(/\./g, '-')}-${key}`;
 
-function renderParagraph(p, secN) {
+function renderInline(p, secN) {
   let html = '';
   let last = 0;
   for (const m of p.matchAll(CITE)) {
@@ -66,7 +69,19 @@ function renderParagraph(p, secN) {
     last = m.index + m[0].length;
   }
   html += esc(p.slice(last));
-  return `<p>${html}</p>`;
+  return html;
+}
+
+function renderParagraph(p, secN) {
+  if (typeof p === 'string') return `<p>${renderInline(p, secN)}</p>`;
+  // a list: a term before a colon at the start of an item is set in bold
+  const items = p.list.map((item) => {
+    const m = item.match(/^([^:\[]{1,24}):\s(.*)$/s);
+    return m
+      ? `<li><strong>${esc(m[1])}:</strong> ${renderInline(m[2], secN)}</li>`
+      : `<li>${renderInline(item, secN)}</li>`;
+  });
+  return `<ul class="prose__list">${items.join('')}</ul>`;
 }
 
 const refTitle = (r) => (r.title ? esc(r.title) : '<span class="todo">Add title</span>');
@@ -93,8 +108,51 @@ function bet() {
     .join(' ');
   return `
   <section class="bet" aria-labelledby="bet-h">
-    <h2 class="sr" id="bet-h">The bet</h2>
+    <h2 class="label bet__label" id="bet-h">Design bet</h2>
     <p class="bet__text">${words}</p>
+  </section>`;
+}
+
+function research() {
+  const subs = thesis.subQuestions.map((q) => `<li>${esc(q)}</li>`).join('');
+  return `
+  <section class="research light" id="research" aria-labelledby="rq-h">
+    <h2 class="label research__label" id="rq-h">Research question</h2>
+    <p class="research__q">${esc(thesis.question)}</p>
+    <ol class="research__subs">${subs}</ol>
+  </section>`;
+}
+
+function outputs() {
+  const items = thesis.outputs
+    .map(
+      (o, i) => `
+      <li class="output">
+        <span class="output__n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+        <h3>${esc(o.title)}</h3>
+        <p>${esc(o.text)}</p>
+      </li>`
+    )
+    .join('');
+  const guide = thesis.guidingQuestions.map((q) => `<li>${esc(q)}</li>`).join('');
+  return `
+  <section class="outputs light" id="outputs" aria-labelledby="out-h">
+    <header class="section-head">
+      <h2 id="out-h">Proposed outputs</h2>
+    </header>
+    <ol class="outputs__list">${items}</ol>
+    <div class="guide">
+      <h3 class="label">Questions to guide the outputs</h3>
+      <ul class="guide__list">${guide}</ul>
+    </div>
+  </section>`;
+}
+
+function background() {
+  return `
+  <section class="background" id="background" aria-labelledby="bg-h">
+    <h2 id="bg-h">Background</h2>
+    <div class="background__text">${thesis.background.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
   </section>`;
 }
 
@@ -119,7 +177,7 @@ function chaptersIndex() {
   <section class="index light" id="index" aria-labelledby="index-h">
     <header class="section-head">
       <h2 id="index-h">Four chapters</h2>
-      <p class="section-head__note">The conceptual framework, chapter by chapter. In the writing below, highlighted phrases open their sources: hover, tap or tab to them.</p>
+      <p class="section-head__note">The conceptual framework, chapter by chapter. In the writing below, highlighted phrases light up their sources in the margin: hover, tap or tab to them.</p>
     </header>
     <ol class="index__list">${rows}</ol>
   </section>`;
@@ -203,6 +261,7 @@ function timeline() {
         <span class="tl-dot" aria-hidden="true"></span>
         <h2 id="ch-${ch.n}-h"><span class="sr">Chapter ${ch.n}: </span>${esc(ch.title)}</h2>
       </div>
+      ${ch.intro ? `<div class="tl-intro">${content({ n: ch.n, text: ch.intro, level: 1 })}</div>` : ''}
       <div class="tl-rows">${secs.map(node).join('')}</div>
     </section>`;
     })
@@ -212,23 +271,29 @@ function timeline() {
 
 function connections() {
   const keys = Object.keys(references);
-  const used = Object.fromEntries(allSections.map((s) => [s.n, refsIn(s)]));
+  // each chapter's introduction gets a column too, named by the chapter number
+  const cols = chapters.flatMap((ch) => [
+    ...(ch.intro ? [{ n: ch.n, title: `${ch.title}, introduction`, text: ch.intro, chapter: ch.n, href: `ch-${ch.n}` }] : []),
+    ...allSections.filter((s) => s.chapter === ch.n),
+  ]);
+  const href = (s) => s.href || slug(s.n);
+  const used = Object.fromEntries(cols.map((s) => [s.n, refsIn(s)]));
 
   const groups = chapters
     .map((ch) => {
-      const span = allSections.filter((s) => s.chapter === ch.n).length;
+      const span = cols.filter((s) => s.chapter === ch.n).length;
       return `<th scope="colgroup" colspan="${span}" class="grp"><a href="#ch-${ch.n}" title="${esc(ch.title)}" aria-label="Chapter ${ch.n}: ${esc(ch.title)}">Chapter ${ch.n}</a></th>`;
     })
     .join('');
-  const head = allSections
+  const head = cols
     .map(
       (s) =>
-        `<th scope="col"><a href="#${slug(s.n)}" title="${esc(s.title)}" aria-label="${s.n} ${esc(s.title)}">${s.n}</a></th>`
+        `<th scope="col"><a href="#${href(s)}" title="${esc(s.title)}" aria-label="${s.n} ${esc(s.title)}">${s.n}</a></th>`
     )
     .join('');
   const rows = keys
     .map((k) => {
-      const cells = allSections
+      const cells = cols
         .map((s) =>
           used[s.n].includes(k)
             ? `<td class="on"><span class="node-dot"></span><span class="sr">Cited in ${s.n}</span></td>`
@@ -242,10 +307,10 @@ function connections() {
   // the same data as a list, for narrow screens
   const list = keys
     .map((k) => {
-      const where = allSections.filter((s) => used[s.n].includes(k));
+      const where = cols.filter((s) => used[s.n].includes(k));
       return `<li><span>${esc(references[k].cite)}</span><span class="cx-list__to">${
         where.length
-          ? where.map((s) => `<a href="#${slug(s.n)}">${s.n} ${esc(s.title)}</a>`).join('')
+          ? where.map((s) => `<a href="#${href(s)}">${s.n} ${esc(s.title)}</a>`).join('')
           : '<span class="todo">Not cited yet</span>'
       }</span></li>`;
     })
@@ -277,7 +342,7 @@ function footer() {
 }
 
 document.querySelector('.nav__status').textContent = thesis.status;
-document.getElementById('app').innerHTML = hero() + bet() + chaptersIndex() + timeline() + connections();
+document.getElementById('app').innerHTML = hero() + bet() + research() + outputs() + background() + chaptersIndex() + timeline() + connections();
 document.getElementById('foot').innerHTML = footer();
 const tocEl = document.querySelector('.toc');
 tocEl.innerHTML = toc();
@@ -404,7 +469,7 @@ navLinks.forEach((a) => {
 // the chapter marker does the same for the section at the bottom of the screen
 const root = document.documentElement;
 const nav = document.querySelector('.nav');
-const bands = [...document.querySelectorAll('.hero, .bet, .index, .chapter, .connections, #foot')];
+const bands = [...document.querySelectorAll('.hero, .bet, .research, .outputs, .background, .index, .chapter, .connections, #foot')];
 // hero and bet sit on the page's plum; the nav uses it too so the big title never shows through
 const bgOf = (sec) => getComputedStyle(sec.matches('.hero, .bet') ? document.body : sec).backgroundColor;
 bands.forEach((sec) => {
