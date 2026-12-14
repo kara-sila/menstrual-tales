@@ -74,8 +74,8 @@ export const thesis = {
   REFERENCES
   key: a short id you use in the text marks above.
   cite: how it is cited in the text (shown beside the paragraph).
-  title / source: fill in or correct. Anything left as null shows
-  as "Add title" on the page, so nothing is invented.
+  title / source: fill in when you have them. A title left as null
+  is simply not shown.
 */
 const ref = (cite) => ({ cite, title: null, source: null });
 
