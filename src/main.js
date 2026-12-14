@@ -84,7 +84,8 @@ function renderParagraph(p, secN) {
   return `<ul class="prose__list">${items.join('')}</ul>`;
 }
 
-const refTitle = (r) => (r.title ? esc(r.title) : '<span class="todo">Add title</span>');
+// a reference shows its title only once one is filled in
+const refTitle = (r) => (r.title ? `<span class="refs__title">${esc(r.title)}</span>` : '');
 
 /* ───────────────────────── sections ───────────────────────── */
 
@@ -206,7 +207,7 @@ function content(sec) {
         <ul>${keys
           .map(
             (k) =>
-              `<li id="${refId(sec.n, k)}" data-ref="${k}" tabindex="0"><span class="refs__cite">${esc(references[k].cite)}</span><span class="refs__title">${refTitle(references[k])}</span></li>`
+              `<li id="${refId(sec.n, k)}" data-ref="${k}" tabindex="0"><span class="refs__cite">${esc(references[k].cite)}</span>${refTitle(references[k])}</li>`
           )
           .join('')}</ul>
       </div>`
