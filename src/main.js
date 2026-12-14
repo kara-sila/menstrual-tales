@@ -149,10 +149,16 @@ function outputs() {
 }
 
 function background() {
+  const img = thesis.backgroundImage;
   return `
   <section class="background" id="background" aria-labelledby="bg-h">
-    <h2 id="bg-h">Background</h2>
-    <div class="background__text">${thesis.background.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+    <div class="background__inner">
+      <div class="background__side">
+        <h2 id="bg-h">Background</h2>
+        ${img ? `<figure class="background__photo"><img src="${esc(img.src)}" alt="${esc(img.alt || '')}" width="1400" height="1050" loading="lazy" decoding="async" /></figure>` : ''}
+      </div>
+      <div class="background__text">${thesis.background.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+    </div>
   </section>`;
 }
 

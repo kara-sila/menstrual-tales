@@ -539,11 +539,26 @@ h2 {
 .background {
   background: var(--plum);
 }
+.background__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+.background__photo {
+  margin-top: clamp(36px, 5vw, 64px);
+}
+.background__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+}
 .background__text {
   display: grid;
   gap: 1.1em;
-  margin-top: clamp(36px, 5vw, 64px);
-  padding-left: calc(100% * 5 / 12);
+  /* first line sits level with the top of the photo */
+  margin-top: calc(clamp(2.6rem, 6vw, 5.4rem) * 0.98 + clamp(36px, 5vw, 64px));
   font-size: clamp(1.125rem, 1.5vw, 1.3rem);
   line-height: 1.6;
   color: rgb(242 236 228 / 0.88);
@@ -1052,8 +1067,11 @@ h2 {
   .guide .label {
     padding-top: 0;
   }
+  .background__inner {
+    grid-template-columns: 1fr;
+  }
   .background__text {
-    padding-left: 0;
+    margin-top: 0;
   }
   .chapter {
     --rail: 28px;

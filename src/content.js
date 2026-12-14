@@ -57,6 +57,12 @@ export const thesis = {
     'How did the participants feel after new tales?',
   ],
 
+  // the photo beside the background text; the file lives in /public/images
+  backgroundImage: {
+    src: 'images/background.jpg',
+    alt: 'An older woman in a headscarf sits on the floor of a family living room, next to a toddler in a blue dress standing by the sofa.',
+  },
+
   background: [
     'I was raised by my grandma, my mom and my aunt. Much of what I know about menstruation was after my first bleeding, and the first one I heard was that I’m a woman now. At home these topics were rarely talked about, and not with men at all.',
     'The knowledge coming from my grandma was purely tales and this project starts from that experience. It starts the tales I grew up with, and those of other women, as knowledge worth gathering.',
