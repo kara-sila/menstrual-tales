@@ -1,5 +1,4 @@
 import '@fontsource-variable/fraunces/opsz.css';
-import '@fontsource-variable/fraunces/opsz-italic.css';
 import '@fontsource-variable/inter-tight';
 import './style.css';
 
@@ -62,8 +61,8 @@ function renderParagraph(p, secN) {
     html += esc(p.slice(last, m.index));
     const keys = refKeys(m[2]);
     const label = keys.map((k) => references[k].cite).join('; ');
-    // a real link to the reference entry; the hover card is an enhancement
-    html += `<a class="cite" href="#${refId(secN, keys[0])}" data-refs="${esc(keys.join(','))}" aria-describedby="cite-card">${esc(m[1])}<span class="sr"> (source: ${esc(label)})</span></a>`;
+    // a real link to the reference entry beside it
+    html += `<a class="cite" href="#${refId(secN, keys[0])}" data-refs="${esc(keys.join(','))}">${esc(m[1])}<span class="sr"> (source: ${esc(label)})</span></a>`;
     last = m.index + m[0].length;
   }
   html += esc(p.slice(last));
@@ -285,104 +284,64 @@ tocEl.innerHTML = toc();
 
 /* ───────────────────────── citations ───────────────────────── */
 
-const card = document.getElementById('cite-card');
+// a highlighted phrase and its references light up together; the other references step back
 let activeCite = null;
-let openedBy = null; // 'pointer' | 'focus' | 'tap'
 
 function setRelated(el, keys, on) {
   const scope = el.closest('.node__content');
+  scope.querySelector('.refs')?.classList.toggle('has-active', on);
   for (const k of keys) {
     scope.querySelectorAll(`.refs li[data-ref="${k}"]`).forEach((li) => li.classList.toggle('is-on', on));
   }
 }
 
-function placeCard(el) {
-  const rects = el.getClientRects();
-  const box = rects[rects.length - 1] || el.getBoundingClientRect();
-  const cw = card.offsetWidth;
-  const ch = card.offsetHeight;
-  const x = Math.min(Math.max(12, box.left), window.innerWidth - cw - 12);
-  let y = box.bottom + 10;
-  if (y + ch > window.innerHeight - 12) y = Math.max(12, rects[0].top - ch - 10);
-  card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-}
-
-function showCard(el, source) {
-  if (activeCite && activeCite !== el) hideCard();
-  const keys = el.dataset.refs.split(',');
-  if (activeCite !== el) {
-    card.innerHTML = keys
-      .map((k) => {
-        const r = references[k];
-        return `<div class="cite-card__item">
-          <p class="cite-card__cite">${esc(r.cite)}</p>
-          <p class="cite-card__title">${refTitle(r)}</p>
-          ${r.source ? `<p class="cite-card__src">${esc(r.source)}</p>` : ''}
-        </div>`;
-      })
-      .join('');
-    card.hidden = false;
-    card.classList.remove('is-in');
-    void card.offsetWidth;
-    card.classList.add('is-in');
-  }
+function activate(el) {
+  if (activeCite && activeCite !== el) deactivate();
   activeCite = el;
-  openedBy = source;
   el.classList.add('is-on');
-  setRelated(el, keys, true);
-  placeCard(el);
+  setRelated(el, el.dataset.refs.split(','), true);
 }
 
-function hideCard() {
+function deactivate() {
   if (!activeCite) return;
   activeCite.classList.remove('is-on');
   setRelated(activeCite, activeCite.dataset.refs.split(','), false);
   activeCite = null;
-  openedBy = null;
-  card.hidden = true;
-  card.classList.remove('is-in');
-}
-
-// keyboard-opened cards follow their phrase; pointer-opened ones close on scroll
-function onScroll() {
-  if (!activeCite) return;
-  if (openedBy === 'focus') placeCard(activeCite);
-  else hideCard();
 }
 
 document.querySelectorAll('.cite').forEach((el) => {
-  el.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && showCard(el, 'pointer'));
-  el.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && openedBy === 'pointer' && hideCard());
-  el.addEventListener('focus', () => {
-    if (el.matches(':focus-visible')) showCard(el, 'focus');
-  });
-  el.addEventListener('blur', () => openedBy === 'focus' && hideCard());
+  el.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && activate(el));
+  el.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && deactivate());
+  el.addEventListener('focus', () => activate(el));
+  el.addEventListener('blur', deactivate);
   el.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.pointerType && e.pointerType !== 'mouse') {
-      // touch: tap opens, tapping the same phrase again closes
-      activeCite === el ? hideCard() : showCard(el, 'tap');
+      // touch: tap lights up its references, tapping again lets go
+      activeCite === el ? deactivate() : activate(el);
     } else if (!e.pointerType || e.detail === 0) {
-      // keyboard Enter: jump to the reference entry
+      // keyboard Enter: move to the reference entry
       document.getElementById(el.getAttribute('href').slice(1))?.focus();
     }
   });
 });
-document.addEventListener('click', (e) => !e.target.closest('.cite') && hideCard());
-document.addEventListener('keydown', (e) => e.key === 'Escape' && hideCard());
-window.addEventListener('scroll', onScroll, { passive: true });
+document.addEventListener('click', (e) => !e.target.closest('.cite') && deactivate());
+document.addEventListener('keydown', (e) => e.key === 'Escape' && deactivate());
 
 // a reference in the list lights up the words it supports (hover, focus or tap)
 document.querySelectorAll('.refs li[data-ref]').forEach((li) => {
   const k = li.dataset.ref;
+  const list = li.closest('.refs');
   const spans = () =>
     [...li.closest('.node__content').querySelectorAll('.cite')].filter((s) => s.dataset.refs.split(',').includes(k));
   const on = () => {
+    list.classList.add('has-active');
     li.classList.add('is-on');
     spans().forEach((s) => s.classList.add('is-on'));
   };
   const off = () => {
+    list.classList.remove('has-active');
     li.classList.remove('is-on');
     spans().forEach((s) => s.classList.remove('is-on'));
   };
@@ -402,7 +361,6 @@ if (!reducedMotion && !coarse) {
     smooth: 1.1,
     smoothTouch: 0,
   });
-  ScrollTrigger.addEventListener('scrollStart', () => openedBy !== 'focus' && hideCard());
 }
 document.documentElement.classList.toggle('is-smooth', !!smoother);
 
